@@ -1,4 +1,4 @@
-FROM ruby:3.4.12
+FROM ruby:3.4.13
 
 # Install additional packages
 RUN apt-get update && \
@@ -17,9 +17,6 @@ RUN gem install bundler -v 2.6.9
 
 COPY otwa/Gemfile .
 COPY otwa/Gemfile.lock .
-
-# Use a mirror of devise that preserves prior refs
-RUN sed -i 's#https://github.com/otwcode/devise#https://forge.auxves.dev/mirrors/devise#' Gemfile
 
 RUN bundle install
 
