@@ -9,7 +9,7 @@ export RUBYOPT="-W0"
 : "${ES_URL:=es:9200}"
 : "${MEMCACHED_SERVERS:=mc:11211}"
 : "${REDIS_HOST:=redis}"
-: "${RAILS_ENV:=production}"
+: "${RAILS_ENV:=development}"
 
 secret() {
     local name=$1 default=${2:-} warn=${3:-}
@@ -77,6 +77,17 @@ update_local_secrets() {
     done
 }
 
+wait_for_database() {
+    for _ in {1..30}; do
+        if MYSQL_PWD="$DB_PASSWORD" mysql -h "$DB_HOST" -u "$DB_USERNAME" -e "select 1" >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 1
+    done
+    echo "database at $DB_HOST did not become ready" >&2
+    return 1
+}
+
 database_exists() {
     local output
     output=$(MYSQL_PWD="$DB_PASSWORD" mysql -h "$DB_HOST" -u "$DB_USERNAME" \
@@ -102,23 +113,40 @@ seed_db_if_fresh() {
     bundle exec rake skins:load_site_skins
 }
 
+worker_pids=()
+
 start_workers() {
     export QUEUE='*'
     bundle exec rake environment resque:scheduler &
+    worker_pids+=($!)
     bundle exec rake environment resque:work &
+    worker_pids+=($!)
 }
 
 main() {
     render_configs
     inject_env_config
     update_local_secrets
+    wait_for_database
     seed_db_if_fresh
 
     bundle exec rake db:migrate
 
     start_workers
 
-    exec bundle exec rails server -p 3000 -b 0.0.0.0
+    bundle exec rails server -p 3000 -b 0.0.0.0 &
+    server_pid=$!
+
+    # tini already forwards TERM/INT to the server and workers; the shell ignores them and stays to wait out the drain
+    trap '' TERM INT
+
+    server_status=0
+    wait "$server_pid" || server_status=$?
+
+    kill "${worker_pids[@]}" 2>/dev/null || true
+    wait || true
+
+    exit "$server_status"
 }
 
 main

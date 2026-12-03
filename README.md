@@ -20,6 +20,6 @@ This repo builds docker images of the [otwarchive](https://github.com/otwcode/ot
 
 #### Application Settings
 
-- `RAILS_ENV`: Rails environment (`development`, `test`, `production`) (default: `production`)
+- `RAILS_ENV`: Rails environment (`development`, `test`, `production`) (default: `development`)
 - `RAILS_LOG_LEVEL`: Logging level (default: `error`)
 - `EXTRA_CONFIG`: Extra configuration text to be added to `config/local.yml`
