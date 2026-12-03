@@ -47,7 +47,7 @@ jobs:
       - name: Get otwarchive version from submodule
         id: version
         run: |
-          VERSION=$(git -C otwa describe --tags --always)
+          VERSION=$(git config -f .gitmodules --get submodule.otwa.branch)
           echo "Submodule is at version: $VERSION"
           echo "version=$VERSION" >> $GITHUB_OUTPUT
 
