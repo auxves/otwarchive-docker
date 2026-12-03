@@ -7,6 +7,7 @@ RUN apt-get update && \
     default-mysql-client \
     libvips \
     shared-mime-info \
+    tini \
     zip && \
     apt-get clean
 
@@ -25,4 +26,6 @@ COPY entrypoint.sh /bin/entrypoint.sh
 
 EXPOSE 3000
 
+# tini forwards signals to the server and workers and reaps zombies
+ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 CMD [ "bash", "/bin/entrypoint.sh" ]
