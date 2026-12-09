@@ -163,6 +163,44 @@ start_workers() {
     worker_pids+=($!)
 }
 
+wait_for_indexing() {
+    REDIS_HOST="$REDIS_HOST" bundle exec ruby - <<'RUBY'
+require "redis"
+
+timeout = Integer(ENV.fetch("INDEX_WAIT_TIMEOUT", "600"))
+deadline = Time.now + timeout
+redis = Redis.new(host: ENV.fetch("REDIS_HOST", "redis"))
+zero_polls = 0
+
+loop do
+  begin
+    keys = redis.scan_each(match: "*Indexer:*").to_a
+    pending = keys.count { |k| k.match?(/\A[A-Za-z0-9_]+Indexer:\d+:\d+\z/) }
+    queued = redis.llen("resque:queue:reindex_world")
+  rescue Redis::BaseError, SystemCallError
+    pending, queued = 1, 1
+  end
+
+  if pending.zero? && queued.zero?
+    zero_polls += 1
+    break if zero_polls >= 2
+  else
+    zero_polls = 0
+    puts "waiting for indexing: #{pending} batches, #{queued} queued jobs"
+  end
+
+  if Time.now > deadline
+    $stderr.puts "indexing not drained after #{timeout}s; starting server anyway"
+    break
+  end
+
+  sleep 5
+end
+RUBY
+
+    curl -fsS -X POST "http://${ES_URL}/ao3_${RAILS_ENV}_*/_refresh" >/dev/null 2>&1 || true
+}
+
 main() {
     render_configs
     inject_env_config
@@ -173,6 +211,8 @@ main() {
     bundle exec rake db:migrate
 
     start_workers
+
+    wait_for_indexing
 
     bundle exec rails server -p 3000 -b 0.0.0.0 &
     server_pid=$!
