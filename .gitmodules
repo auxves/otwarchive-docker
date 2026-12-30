@@ -1,4 +1,4 @@
 [submodule "otwa"]
 	path = otwa
 	url = https://github.com/otwcode/otwarchive
-	branch = v1.22.0.0
+	branch = v1.23.0.2
